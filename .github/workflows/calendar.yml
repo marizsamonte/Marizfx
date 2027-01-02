@@ -10,11 +10,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          curl -fsSL https://nfs.faireconomy.media/ff_calendar_thisweek.json -o new.json
-          jq -e 'type=="array"' new.json
-          mv new.json calendar.json
+      - name: Forex Factory
+        continue-on-error: true
+        run: |
+          curl -fsSL https://nfs.faireconomy.media/ff_calendar_thisweek.json -o /tmp/c.json
+          jq -e 'type=="array"' /tmp/c.json
+          cp /tmp/c.json calendar.json
+      - name: Fed watch
+        run: |
+          curl -fsSL "https://api.elections.kalshi.com/trade-api/v2/markets?series_ticker=KXFEDDECISION&status=open&limit=200" -o /tmp/f.json
+          jq -e '.markets|length>0' /tmp/f.json
+          jq '. + {fetched: (now|todate)}' /tmp/f.json > fed.json
+      - name: Save
+        if: always()
+        run: |
           git config user.name bot
           git config user.email bot@users.noreply.github.com
-          git add calendar.json
-          git diff --cached --quiet || (git commit -m "update calendar" && git push)
+          git add -A -- '*.json'
+          git diff --cached --quiet || (git commit -m "update data" && git push)
